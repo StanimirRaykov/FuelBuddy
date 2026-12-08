@@ -26,6 +26,11 @@
   --sign-off:     rgba(255, 255, 255, 0.22);
   --sign-heavy:   #f6c445;
 
+  /* Warning-sign panel */
+  --warn-sign:         #f5c400;
+  --warn-sign-overdue: #ec7a1c;
+  --warn-sign-fg:      #1a1d1f;
+
   --economy:      #00653a;
   --warning:      #b86e00;
   --danger:       #c62828;
@@ -87,6 +92,10 @@
   --sign-rule:    rgba(242, 245, 243, 0.85);
   --sign-off:     rgba(242, 245, 243, 0.18);
   --sign-heavy:   #f2bd3a;
+
+  --warn-sign:         #e6b800;
+  --warn-sign-overdue: #e0701a;
+  --warn-sign-fg:      #15181a;
 
   --economy:      #3dae70;
   --warning:      #e3a008;

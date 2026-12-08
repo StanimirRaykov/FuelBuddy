@@ -1,9 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
+import {
+  formatCurrency,
+  formatDate,
+  formatKm,
+  formatNumber,
+  formatShortDate,
+  getDefaultDateTime,
+} from './lib/format'
+import {
+  ConfirmDialog,
+  IconDelete,
+  IconEdit,
+  IconMoon,
+  IconPlus,
+  IconSun,
+  Modal,
+} from './components/ui'
+import { OilChangeModal, OilTab, OilWarning } from './features/oil/OilTab'
+import {
+  DEFAULT_OIL_INTERVAL_KM,
+  DEFAULT_OIL_INTERVAL_MONTHS,
+  getOilStatus,
+} from './features/oil/oilStatus'
+import { ReceiptScanner } from './features/receipts/ReceiptScanner'
+import { lessonsFrom } from './features/receipts/parseReceipt'
+import { savePatterns } from './features/receipts/learnPatterns'
 
 const appTitle = import.meta.env.VITE_APP_TITLE || 'FuelBuddy'
-const currency = import.meta.env.VITE_CURRENCY || 'EUR'
 
 const authInitialState = {
   email: '',
@@ -18,12 +43,25 @@ const carInitialState = {
   model: '',
   tankCapacity: '',
   fuelType: '',
+  oilIntervalKm: String(DEFAULT_OIL_INTERVAL_KM),
+  oilIntervalMonths: String(DEFAULT_OIL_INTERVAL_MONTHS),
 }
 
-const getDefaultDateTime = () => {
-  const localNow = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
-  return localNow.toISOString().slice(0, 16)
-}
+// The oil interval columns only exist after migration 001, so leave them out until then.
+const carPayloadFromForm = (form, includeOil) => ({
+  name: form.name.trim(),
+  make: form.make.trim() || null,
+  model: form.model.trim() || null,
+  tank_capacity_liters: form.tankCapacity ? Number(form.tankCapacity) : null,
+  fuel_type: form.fuelType || null,
+  ...(includeOil
+    ? {
+        oil_interval_km: Number(form.oilIntervalKm) || DEFAULT_OIL_INTERVAL_KM,
+        oil_interval_months: Number(form.oilIntervalMonths) || DEFAULT_OIL_INTERVAL_MONTHS,
+      }
+    : {}),
+})
+
 
 const refillInitialState = {
   carId: '',
@@ -31,54 +69,10 @@ const refillInitialState = {
   fuelPrice: '',
   fuelAmount: '',
   fillToTop: true,
+  fuelGrade: '',
   filledAt: getDefaultDateTime(),
 }
 
-const formatNumber = (value, fractionDigits = 2) => {
-  if (value === null || value === undefined || Number.isNaN(Number(value))) {
-    return '--'
-  }
-
-  return Number(value).toFixed(fractionDigits)
-}
-
-const formatCurrency = (value) => {
-  if (value === null || value === undefined || Number.isNaN(Number(value))) {
-    return '--'
-  }
-
-  return new Intl.NumberFormat('en-IE', {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(Number(value))
-}
-
-const formatKm = (value) => {
-  if (value === null || value === undefined || Number.isNaN(Number(value))) {
-    return '--'
-  }
-
-  return `${new Intl.NumberFormat('en-IE', { maximumFractionDigits: 0 }).format(Number(value))} km`
-}
-
-const formatShortDate = (value) =>
-  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(value))
-
-const formatDate = (value) => {
-  if (!value) {
-    return '--'
-  }
-
-  return new Intl.DateTimeFormat('en-GB', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(value))
-}
 
 const calculateRefillSummaries = (refills) => {
   const ordered = [...refills].sort((left, right) => {
@@ -179,62 +173,6 @@ const economyTone = (value) => {
   return 'heavy'
 }
 
-function Icon({ children, size = 16 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {children}
-    </svg>
-  )
-}
-
-const IconEdit = () => (
-  <Icon>
-    <path d="M12 20h9" />
-    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
-  </Icon>
-)
-
-const IconDelete = () => (
-  <Icon>
-    <path d="M3 6h18" />
-    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-    <path d="M10 11v6M14 11v6" />
-    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-  </Icon>
-)
-
-const IconClose = () => (
-  <Icon>
-    <path d="M18 6 6 18M6 6l12 12" />
-  </Icon>
-)
-
-const IconSun = () => (
-  <Icon>
-    <circle cx="12" cy="12" r="4" />
-    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-  </Icon>
-)
-
-const IconMoon = () => (
-  <Icon>
-    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z" />
-  </Icon>
-)
-
-const IconPlus = () => (
-  <Icon>
-    <path d="M12 5v14M5 12h14" />
-  </Icon>
-)
-
-const IconAlert = () => (
-  <Icon size={20}>
-    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3z" />
-    <path d="M12 9v4M12 17h.01" />
-  </Icon>
-)
 
 function EconomyGauge({ value, size = 'md', showLabel = true }) {
   const filled = value !== null
@@ -362,55 +300,6 @@ function ConsumptionChart({ cycles, average }) {
   )
 }
 
-function Modal({ title, onClose, children }) {
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose() }
-    document.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
-    }
-  }, [onClose])
-
-  return (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2>{title}</h2>
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Close"><IconClose /></button>
-        </div>
-        <div className="modal-body">{children}</div>
-      </div>
-    </div>
-  )
-}
-
-function ConfirmDialog({ message, detail, confirmLabel = 'Delete', onConfirm, onCancel }) {
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onCancel() }
-    document.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
-    }
-  }, [onCancel])
-
-  return (
-    <div className="modal-overlay" onClick={onCancel} role="alertdialog" aria-modal="true">
-      <div className="confirm-panel" onClick={(e) => e.stopPropagation()}>
-        <span className="confirm-icon"><IconAlert /></span>
-        <h2 className="confirm-title">{message}</h2>
-        {detail && <p className="confirm-detail">{detail}</p>}
-        <div className="confirm-actions">
-          <button type="button" className="secondary-button" onClick={onCancel}>Cancel</button>
-          <button type="button" className="danger-button" onClick={onConfirm}>{confirmLabel}</button>
-        </div>
-      </div>
-    </div>
-  )
-}
 
 function AppNav({ title, darkMode, onToggleDark, session, onSignOut, busyAction, onOpenProfile }) {
   const initials = session
@@ -489,6 +378,11 @@ function App() {
   const [profile, setProfile] = useState(null)
   const [profileForm, setProfileForm] = useState({ displayName: '', newPassword: '' })
   const [confirmDialog, setConfirmDialog] = useState(null)
+  const [oilChanges, setOilChanges] = useState([])
+  const [oilAvailable, setOilAvailable] = useState(true)
+  const [oilEditor, setOilEditor] = useState(null)
+  const [activeTab, setActiveTab] = useState('fuel')
+  const [receiptScan, setReceiptScan] = useState(null)
 
   const toggleDark = () =>
     setDarkMode((prev) => {
@@ -550,10 +444,12 @@ function App() {
         { data: carsData, error: carsError },
         { data: refillsData, error: refillsError },
         { data: profileData },
+        { data: oilData, error: oilError },
       ] = await Promise.all([
         supabase.from('cars').select('*').order('created_at', { ascending: false }),
         supabase.from('refills').select('*').order('filled_at', { ascending: false }),
         supabase.from('profiles').select('*').eq('id', session.user.id).maybeSingle(),
+        supabase.from('oil_changes').select('*').order('changed_at', { ascending: false }),
       ])
 
       if (carsError) {
@@ -570,6 +466,9 @@ function App() {
 
       setCars(carsData)
       setRefills(refillsData)
+      // Oil tracking needs migration 001; without it the rest of the app still works.
+      setOilAvailable(!oilError)
+      setOilChanges(oilError ? [] : oilData)
       if (profileData) {
         setProfile(profileData)
         setProfileForm((f) => ({ ...f, displayName: profileData.display_name ?? '' }))
@@ -683,11 +582,7 @@ function App() {
 
     const carPayload = {
       user_id: session.user.id,
-      name: carForm.name.trim(),
-      make: carForm.make.trim() || null,
-      model: carForm.model.trim() || null,
-      tank_capacity_liters: carForm.tankCapacity ? Number(carForm.tankCapacity) : null,
-      fuel_type: carForm.fuelType || null,
+      ...carPayloadFromForm(carForm, oilAvailable),
     }
 
     const { data, error } = await supabase
@@ -753,6 +648,7 @@ function App() {
       fuel_amount_liters: Number(refillForm.fuelAmount),
       fill_to_top: refillForm.fillToTop,
       filled_at: new Date(refillForm.filledAt).toISOString(),
+      ...(refillForm.fuelGrade.trim() ? { fuel_grade: refillForm.fuelGrade.trim() } : {}),
     }
 
     const { data, error } = await supabase
@@ -768,6 +664,23 @@ function App() {
     }
 
     setRefills((currentValue) => [data, ...currentValue])
+
+    if (receiptScan) {
+      // Teach the parser which receipt lines held the values the user confirmed.
+      const litres = Number(refillForm.fuelAmount)
+      const price = Number(refillForm.fuelPrice)
+      const scannedTotal = receiptScan.parsed.total
+      const total = scannedTotal && Math.abs(litres * price - scannedTotal) / scannedTotal < 0.02
+        ? scannedTotal
+        : Number((litres * price).toFixed(2))
+      savePatterns(supabase, {
+        userId: session.user.id,
+        station: receiptScan.parsed.station,
+        lessons: lessonsFrom(receiptScan.parsed, { litres, price, total }),
+        known: receiptScan.known,
+      }).catch(() => {})
+      setReceiptScan(null)
+    }
     setSelectedCarId(carId)
     setRefillForm({
       ...refillInitialState,
@@ -788,13 +701,7 @@ function App() {
 
     const { data, error } = await supabase
       .from('cars')
-      .update({
-        name: carForm.name.trim(),
-        make: carForm.make.trim() || null,
-        model: carForm.model.trim() || null,
-        tank_capacity_liters: carForm.tankCapacity ? Number(carForm.tankCapacity) : null,
-        fuel_type: carForm.fuelType || null,
-      })
+      .update(carPayloadFromForm(carForm, oilAvailable))
       .eq('id', editCar.id)
       .select('*')
       .single()
@@ -827,12 +734,34 @@ function App() {
         if (error) { setNotice({ type: 'error', text: error.message }); setBusyAction(''); return }
         setCars((current) => current.filter((c) => c.id !== car.id))
         setRefills((current) => current.filter((r) => r.car_id !== car.id))
+        setOilChanges((current) => current.filter((o) => o.car_id !== car.id))
         setSelectedCarId((current) => (current === car.id ? '' : current))
         setNotice({ type: 'success', text: `${car.name} deleted` })
         setBusyAction('')
       },
     })
   }
+
+  const applyReceipt = (parsed, known) => {
+    setReceiptScan({ parsed, known })
+    setRefillForm((current) => ({
+      ...current,
+      fuelAmount: parsed.litres !== null ? String(parsed.litres) : current.fuelAmount,
+      fuelPrice: parsed.price !== null ? String(parsed.price) : current.fuelPrice,
+      filledAt: parsed.filledAt ?? current.filledAt,
+      fuelGrade: parsed.fuelGrade ?? current.fuelGrade,
+    }))
+  }
+
+  const closeAddRefill = () => {
+    setShowAddRefill(false)
+    setReceiptScan(null)
+  }
+
+  const fromReceipt = (field) =>
+    receiptScan && receiptScan.parsed[field] !== null && receiptScan.parsed[field] !== undefined
+      ? <span className="field-source">from receipt</span>
+      : null
 
   const handleUpdateRefill = async (event) => {
     event.preventDefault()
@@ -849,6 +778,9 @@ function App() {
         fuel_amount_liters: Number(refillForm.fuelAmount),
         fill_to_top: refillForm.fillToTop,
         filled_at: new Date(refillForm.filledAt).toISOString(),
+        ...(refillForm.fuelGrade.trim() || editRefill.fuel_grade
+          ? { fuel_grade: refillForm.fuelGrade.trim() || null }
+          : {}),
       })
       .eq('id', editRefill.id)
       .select('*')
@@ -930,6 +862,61 @@ function App() {
 
   const signEconomy = selectedCarStats?.averageEconomy ?? null
 
+  const oilStatus = selectedCar && oilAvailable
+    ? getOilStatus({ car: selectedCar, oilChanges, refills })
+    : null
+
+  const openOilLog = () => {
+    setActiveTab('oil')
+    setOilEditor({ change: null })
+  }
+
+  const handleSaveOil = async (payload) => {
+    if (!session || !supabase || !selectedCar || !oilEditor) return
+    const editing = oilEditor.change
+
+    setBusyAction('Saving oil change…')
+    setNotice(null)
+
+    const query = editing
+      ? supabase.from('oil_changes').update(payload).eq('id', editing.id)
+      : supabase.from('oil_changes').insert({ ...payload, user_id: session.user.id, car_id: selectedCar.id })
+
+    const { data, error } = await query.select('*').single()
+
+    if (error) {
+      setNotice({ type: 'error', text: error.message })
+      setBusyAction('')
+      return
+    }
+
+    setOilChanges((current) =>
+      editing ? current.map((o) => (o.id === data.id ? data : o)) : [data, ...current],
+    )
+    setOilEditor(null)
+    setNotice({ type: 'success', text: editing ? 'Oil change updated' : 'Oil change logged' })
+    setBusyAction('')
+  }
+
+  const handleDeleteOil = (change) => {
+    setConfirmDialog({
+      message: 'Delete this oil change?',
+      detail: `${formatKm(change.odometer_km)} · ${formatDate(change.changed_at)}`,
+      confirmLabel: 'Delete',
+      onConfirm: async () => {
+        setConfirmDialog(null)
+        if (!session || !supabase) return
+        setBusyAction('Deleting oil change…')
+        setNotice(null)
+        const { error } = await supabase.from('oil_changes').delete().eq('id', change.id)
+        if (error) { setNotice({ type: 'error', text: error.message }); setBusyAction(''); return }
+        setOilChanges((current) => current.filter((o) => o.id !== change.id))
+        setNotice({ type: 'success', text: 'Oil change deleted' })
+        setBusyAction('')
+      },
+    })
+  }
+
   if (loading) {
     return (
       <>
@@ -996,6 +983,8 @@ function App() {
               )}
             </div>
           </section>
+
+          <OilWarning status={oilStatus} onLog={openOilLog} />
 
           <dl className="totals" aria-label="All cars">
             <div>
@@ -1187,6 +1176,8 @@ function App() {
                                   model: car.model ?? '',
                                   tankCapacity: car.tank_capacity_liters ?? '',
                                   fuelType: car.fuel_type ?? '',
+                                  oilIntervalKm: String(car.oil_interval_km ?? DEFAULT_OIL_INTERVAL_KM),
+                                  oilIntervalMonths: String(car.oil_interval_months ?? DEFAULT_OIL_INTERVAL_MONTHS),
                                 })
                                 setEditCar(car)
                               }}
@@ -1211,111 +1202,153 @@ function App() {
           <div className="detail-panel">
             {selectedCar ? (
               <>
-                <section className="detail-section" aria-labelledby="trend-title">
-                  <div className="section-head">
-                    <h2 id="trend-title">Consumption per cycle</h2>
-                    {selectedCycles.length >= 2 && selectedCarStats?.averageEconomy != null && (
-                      <span className="chart-key">
-                        <span className="chart-key-line" aria-hidden="true" />
-                        Average {formatNumber(selectedCarStats.averageEconomy, 1)} L/100km
-                      </span>
-                    )}
-                  </div>
-                  <ConsumptionChart
-                    cycles={selectedCycles}
-                    average={selectedCarStats?.averageEconomy ?? null}
-                  />
-                </section>
-
-                <section className="detail-section" aria-labelledby="history-title">
-                  <div className="section-head">
-                    <h2 id="history-title">Fill history</h2>
+                <div className="view-tabs" role="tablist" aria-label="Car records">
+                  {[
+                    ['fuel', 'Fuel'],
+                    ['oil', 'Oil'],
+                  ].map(([id, label]) => (
                     <button
+                      key={id}
                       type="button"
-                      className="primary-button button-sm"
-                      onClick={() => setShowAddRefill(true)}
+                      role="tab"
+                      aria-selected={activeTab === id}
+                      className={activeTab === id ? 'view-tab active' : 'view-tab'}
+                      onClick={() => setActiveTab(id)}
                     >
-                      <IconPlus />
-                      Log fill
+                      {label}
+                      {id === 'oil' && (oilStatus?.state === 'soon' || oilStatus?.state === 'overdue') && (
+                        <span className={`tab-flag tab-flag--${oilStatus.state}`} aria-label="Oil change due" />
+                      )}
                     </button>
-                  </div>
+                  ))}
+                </div>
 
-                  {selectedCarHistory.length === 0 ? (
-                    <p className="empty-state">No fills logged for this car yet. Log a fill after your next visit to the pump.</p>
+                {activeTab === 'oil' ? (
+                  oilAvailable ? (
+                    <OilTab
+                      status={oilStatus}
+                      onLog={() => setOilEditor({ change: null })}
+                      onEdit={(change) => setOilEditor({ change })}
+                      onDelete={handleDeleteOil}
+                    />
                   ) : (
-                    <div className="history">
-                      <div className="history-head" aria-hidden="true">
-                        <span>Date</span>
-                        <span className="num">Odometer</span>
-                        <span className="num">Litres</span>
-                        <span className="num">Price/L</span>
-                        <span className="num">Total</span>
-                        <span>Consumption</span>
-                        <span />
+                    <p className="empty-state">
+                      Oil tracking needs a one-time database update. Run supabase/migrations/001_oil_changes.sql in the Supabase SQL editor, then reload.
+                    </p>
+                  )
+                ) : (
+                  <>
+                    <section className="detail-section" aria-labelledby="trend-title">
+                      <div className="section-head">
+                        <h2 id="trend-title">Consumption per cycle</h2>
+                        {selectedCycles.length >= 2 && selectedCarStats?.averageEconomy != null && (
+                          <span className="chart-key">
+                            <span className="chart-key-line" aria-hidden="true" />
+                            Average {formatNumber(selectedCarStats.averageEconomy, 1)} L/100km
+                          </span>
+                        )}
                       </div>
-                      <ul className="history-list">
-                        {selectedCarHistory.map((refill) => (
-                          <li key={refill.id} className="fill-row">
-                            <div className="fill-date">{formatDate(refill.filled_at)}</div>
-                            <div className="fill-cell fill-cell--odo" data-label="Odometer">
-                              {formatKm(refill.odometer_km)}
-                            </div>
-                            <div className="fill-cell fill-cell--litres" data-label="Litres">
-                              {formatNumber(refill.fuel_amount_liters)} L
-                            </div>
-                            <div className="fill-cell fill-cell--price" data-label="Price/L">
-                              {formatCurrency(refill.fuel_price)}
-                            </div>
-                            <div className="fill-cell fill-cell--total" data-label="Total">
-                              {formatCurrency(refill.totalCost)}
-                            </div>
-                            <div className="fill-economy" data-label="Consumption">
-                              {refill.economyLPer100Km !== null ? (
-                                <>
-                                  <EconomyGauge value={refill.economyLPer100Km} size="sm" showLabel={true} />
-                                  <span className="fill-note">over {formatKm(refill.distanceKm)}</span>
-                                </>
-                              ) : (
-                                <span className="fill-note">
-                                  {refill.fill_to_top ? 'Pending next full fill' : 'Partial fill'}
-                                </span>
-                              )}
-                            </div>
-                            <div className="row-actions">
-                              <button
-                                type="button"
-                                className="card-action-btn"
-                                title="Edit fill"
-                                aria-label="Edit fill"
-                                onClick={() => {
-                                  const d = new Date(refill.filled_at)
-                                  const local = new Date(d - d.getTimezoneOffset() * 60000)
-                                    .toISOString().slice(0, 16)
-                                  setRefillForm({
-                                    carId: refill.car_id,
-                                    odometer: refill.odometer_km,
-                                    fuelPrice: refill.fuel_price,
-                                    fuelAmount: refill.fuel_amount_liters,
-                                    fillToTop: refill.fill_to_top,
-                                    filledAt: local,
-                                  })
-                                  setEditRefill(refill)
-                                }}
-                              ><IconEdit /></button>
-                              <button
-                                type="button"
-                                className="card-action-btn card-action-btn--danger"
-                                title="Delete fill"
-                                aria-label="Delete fill"
-                                onClick={() => handleDeleteRefill(refill)}
-                              ><IconDelete /></button>
-                            </div>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </section>
+                      <ConsumptionChart
+                        cycles={selectedCycles}
+                        average={selectedCarStats?.averageEconomy ?? null}
+                      />
+                    </section>
+
+                    <section className="detail-section" aria-labelledby="history-title">
+                      <div className="section-head">
+                        <h2 id="history-title">Fill history</h2>
+                        <button
+                          type="button"
+                          className="primary-button button-sm"
+                          onClick={() => setShowAddRefill(true)}
+                        >
+                          <IconPlus />
+                          Log fill
+                        </button>
+                      </div>
+
+                      {selectedCarHistory.length === 0 ? (
+                        <p className="empty-state">No fills logged for this car yet. Log a fill after your next visit to the pump.</p>
+                      ) : (
+                        <div className="history">
+                          <div className="history-head" aria-hidden="true">
+                            <span>Date</span>
+                            <span className="num">Odometer</span>
+                            <span className="num">Litres</span>
+                            <span className="num">Price/L</span>
+                            <span className="num">Total</span>
+                            <span>Consumption</span>
+                            <span />
+                          </div>
+                          <ul className="history-list">
+                            {selectedCarHistory.map((refill) => (
+                              <li key={refill.id} className="fill-row">
+                                <div className="fill-date">
+                                  {formatDate(refill.filled_at)}
+                                  {refill.fuel_grade && <span className="fill-note">{refill.fuel_grade}</span>}
+                                </div>
+                                <div className="fill-cell fill-cell--odo" data-label="Odometer">
+                                  {formatKm(refill.odometer_km)}
+                                </div>
+                                <div className="fill-cell fill-cell--litres" data-label="Litres">
+                                  {formatNumber(refill.fuel_amount_liters)} L
+                                </div>
+                                <div className="fill-cell fill-cell--price" data-label="Price/L">
+                                  {formatCurrency(refill.fuel_price)}
+                                </div>
+                                <div className="fill-cell fill-cell--total" data-label="Total">
+                                  {formatCurrency(refill.totalCost)}
+                                </div>
+                                <div className="fill-economy" data-label="Consumption">
+                                  {refill.economyLPer100Km !== null ? (
+                                    <>
+                                      <EconomyGauge value={refill.economyLPer100Km} size="sm" showLabel={true} />
+                                      <span className="fill-note">over {formatKm(refill.distanceKm)}</span>
+                                    </>
+                                  ) : (
+                                    <span className="fill-note">
+                                      {refill.fill_to_top ? 'Pending next full fill' : 'Partial fill'}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="row-actions">
+                                  <button
+                                    type="button"
+                                    className="card-action-btn"
+                                    title="Edit fill"
+                                    aria-label="Edit fill"
+                                    onClick={() => {
+                                      const d = new Date(refill.filled_at)
+                                      const local = new Date(d - d.getTimezoneOffset() * 60000)
+                                        .toISOString().slice(0, 16)
+                                      setRefillForm({
+                                        carId: refill.car_id,
+                                        odometer: refill.odometer_km,
+                                        fuelPrice: refill.fuel_price,
+                                        fuelAmount: refill.fuel_amount_liters,
+                                        fillToTop: refill.fill_to_top,
+                                        fuelGrade: refill.fuel_grade ?? '',
+                                        filledAt: local,
+                                      })
+                                      setEditRefill(refill)
+                                    }}
+                                  ><IconEdit /></button>
+                                  <button
+                                    type="button"
+                                    className="card-action-btn card-action-btn--danger"
+                                    title="Delete fill"
+                                    aria-label="Delete fill"
+                                    onClick={() => handleDeleteRefill(refill)}
+                                  ><IconDelete /></button>
+                                </div>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </section>
+                  </>
+                )}
               </>
             ) : (
               <div className="empty-block">
@@ -1413,6 +1446,20 @@ function App() {
               </select>
             </label>
           </div>
+          {oilAvailable && (
+            <div className="field-row">
+              <label className="field">
+                <span>Oil change every (km)</span>
+                <input type="number" min="1" step="500" value={carForm.oilIntervalKm} required
+                  onChange={(e) => setCarForm((f) => ({ ...f, oilIntervalKm: e.target.value }))} />
+              </label>
+              <label className="field">
+                <span>or every (months)</span>
+                <input type="number" min="1" step="1" value={carForm.oilIntervalMonths} required
+                  onChange={(e) => setCarForm((f) => ({ ...f, oilIntervalMonths: e.target.value }))} />
+              </label>
+            </div>
+          )}
 
           <button className="primary-button" type="submit" disabled={Boolean(busyAction)}>
             Add car
@@ -1422,8 +1469,10 @@ function App() {
     )}
 
     {showAddRefill && (
-      <Modal title="Log fill" onClose={() => setShowAddRefill(false)}>
+      <Modal title="Log fill" onClose={closeAddRefill}>
         <form className="stack" onSubmit={handleAddRefill}>
+          <ReceiptScanner result={receiptScan?.parsed ?? null} onResult={applyReceipt} />
+
           <label className="field">
             <span>Car</span>
             <select
@@ -1460,7 +1509,7 @@ function App() {
               />
             </label>
             <label className="field">
-              <span>Fuel price (per L)</span>
+              <span>Fuel price (per L) {fromReceipt('price')}</span>
               <input
                 type="number"
                 min="0"
@@ -1480,7 +1529,7 @@ function App() {
 
           <div className="field-row">
             <label className="field">
-              <span>Fuel amount (L)</span>
+              <span>Fuel amount (L) {fromReceipt('litres')}</span>
               <input
                 type="number"
                 min="0"
@@ -1497,7 +1546,7 @@ function App() {
               />
             </label>
             <label className="field">
-              <span>Filled at</span>
+              <span>Filled at {fromReceipt('filledAt')}</span>
               <input
                 type="datetime-local"
                 value={refillForm.filledAt}
@@ -1511,6 +1560,19 @@ function App() {
               />
             </label>
           </div>
+
+          <label className="field">
+            <span>Fuel <span className="field-hint">(optional)</span> {fromReceipt('fuelGrade')}</span>
+            <input
+              type="text"
+              value={refillForm.fuelGrade}
+              onChange={(event) =>
+                setRefillForm((currentValue) => ({ ...currentValue, fuelGrade: event.target.value }))
+              }
+              placeholder="Diesel, A95, LPG"
+              maxLength={40}
+            />
+          </label>
 
           <label className="checkbox-field">
             <input
@@ -1573,6 +1635,20 @@ function App() {
               </select>
             </label>
           </div>
+          {oilAvailable && (
+            <div className="field-row">
+              <label className="field">
+                <span>Oil change every (km)</span>
+                <input type="number" min="1" step="500" value={carForm.oilIntervalKm} required
+                  onChange={(e) => setCarForm((f) => ({ ...f, oilIntervalKm: e.target.value }))} />
+              </label>
+              <label className="field">
+                <span>or every (months)</span>
+                <input type="number" min="1" step="1" value={carForm.oilIntervalMonths} required
+                  onChange={(e) => setCarForm((f) => ({ ...f, oilIntervalMonths: e.target.value }))} />
+              </label>
+            </div>
+          )}
           <button className="primary-button" type="submit" disabled={Boolean(busyAction)}>
             Save changes
           </button>
@@ -1607,6 +1683,11 @@ function App() {
                 onChange={(e) => setRefillForm((f) => ({ ...f, filledAt: e.target.value }))} />
             </label>
           </div>
+          <label className="field">
+            <span>Fuel <span className="field-hint">(optional)</span></span>
+            <input type="text" value={refillForm.fuelGrade} placeholder="Diesel, A95, LPG" maxLength={40}
+              onChange={(e) => setRefillForm((f) => ({ ...f, fuelGrade: e.target.value }))} />
+          </label>
           <label className="checkbox-field">
             <input type="checkbox" checked={refillForm.fillToTop}
               onChange={(e) => setRefillForm((f) => ({ ...f, fillToTop: e.target.checked }))} />
@@ -1642,6 +1723,17 @@ function App() {
           </button>
         </form>
       </Modal>
+    )}
+
+    {oilEditor && selectedCar && (
+      <OilChangeModal
+        key={oilEditor.change?.id ?? 'new'}
+        change={oilEditor.change}
+        defaultOdometer={oilStatus?.currentOdometer ?? ''}
+        busy={Boolean(busyAction)}
+        onClose={() => setOilEditor(null)}
+        onSave={handleSaveOil}
+      />
     )}
 
     {confirmDialog && (

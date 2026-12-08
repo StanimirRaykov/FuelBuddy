@@ -448,7 +448,8 @@
 }
 
 .field input,
-.field select {
+.field select,
+.field textarea {
   width: 100%;
   height: 40px;
   border-radius: 8px;
@@ -461,6 +462,14 @@
               box-shadow var(--dur-fast) var(--ease);
   -webkit-appearance: none;
   appearance: none;
+}
+
+.field textarea {
+  height: auto;
+  min-height: 64px;
+  padding: var(--space-2) var(--space-3);
+  line-height: 22px;
+  resize: vertical;
 }
 
 .field select {
@@ -476,10 +485,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.field input::placeholder { color: var(--fg-dim); }
+.field input::placeholder,
+.field textarea::placeholder { color: var(--fg-dim); }
 
 .field input:focus,
-.field select:focus {
+.field select:focus,
+.field textarea:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
@@ -729,6 +740,131 @@
 .chart-point { fill: var(--bg); stroke: var(--accent); stroke-width: 1.5; }
 .chart-point--last { fill: var(--accent); stroke: var(--bg); stroke-width: 2; }
 
+/* ── Oil warning (yellow warning-sign panel) ─────────── */
+.oil-warning {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: 10px;
+  background-color: var(--warn-sign);
+  color: var(--warn-sign-fg);
+  box-shadow: inset 0 0 0 2px var(--warn-sign-fg), inset 0 0 0 4px var(--warn-sign);
+}
+
+.oil-warning--overdue { background-color: var(--warn-sign-overdue); box-shadow: inset 0 0 0 2px var(--warn-sign-fg), inset 0 0 0 4px var(--warn-sign-overdue); }
+
+.oil-warning-icon { display: inline-flex; flex-shrink: 0; }
+
+.oil-warning-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.oil-warning-action {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 var(--space-3);
+  border-radius: 6px;
+  border: 1.5px solid var(--warn-sign-fg);
+  background-color: transparent;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.oil-warning-action:hover { background-color: rgba(0, 0, 0, 0.08); }
+
+/* ── Record tabs ─────────────────────────────────────── */
+.view-tabs {
+  display: flex;
+  gap: var(--space-6);
+  border-bottom: 1px solid var(--border-strong);
+  margin-bottom: calc(var(--space-4) * -1);
+}
+
+.view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 40px;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: var(--fg-muted);
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 transparent;
+  transition: color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.view-tab:hover { color: var(--fg); }
+
+.view-tab.active {
+  color: var(--fg);
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.tab-flag {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background-color: var(--warning);
+}
+
+.tab-flag--overdue { background-color: var(--danger); }
+
+/* ── Oil tab ─────────────────────────────────────────── */
+.oil-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background-color: var(--surface);
+}
+
+.oil-status-line {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.oil-status--soon .oil-status-line { color: var(--warning); }
+.oil-status--overdue .oil-status-line { color: var(--danger); }
+
+.oil-status-sub {
+  font-size: 14px;
+  color: var(--fg-muted);
+}
+
+.oil-history .history-head,
+.oil-history .fill-row {
+  grid-template-columns:
+    minmax(104px, 1fr)
+    minmax(88px, 0.9fr)
+    minmax(120px, 1.2fr)
+    minmax(64px, 0.7fr)
+    minmax(0, 1.4fr)
+    64px;
+}
+
+.oil-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
 /* ── Fill history ────────────────────────────────────── */
 .history {
   container-type: inline-size;
@@ -776,6 +912,9 @@
 .fill-row:hover { background-color: var(--bg-raised); }
 
 .fill-date {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   font-size: 14px;
   color: var(--fg);
   white-space: nowrap;
@@ -829,6 +968,23 @@
   .fill-economy          { grid-area: eco; }
   .fill-row .row-actions { grid-area: actions; }
 
+  .oil-history .fill-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      "date date actions"
+      "odo spec total"
+      "notes notes notes";
+  }
+
+  .oil-cell--spec  { grid-area: spec; }
+  .oil-cell--notes { grid-area: notes; }
+
+  .oil-cell::before {
+    content: attr(data-label);
+    font-size: 12px;
+    color: var(--fg-dim);
+  }
+
   .fill-cell {
     display: flex;
     flex-direction: column;
@@ -843,6 +999,54 @@
     font-size: 12px;
     color: var(--fg-dim);
   }
+}
+
+/* ── Receipt scanning ────────────────────────────────── */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.receipt-scan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.receipt-scan-button { align-self: flex-start; }
+
+.receipt-scan-hint,
+.receipt-scan-summary {
+  font-size: 14px;
+  color: var(--fg-muted);
+}
+
+.receipt-scan-summary { color: var(--fg); }
+
+.receipt-scan-summary--check { color: var(--warning); }
+
+.receipt-scan-error {
+  font-size: 14px;
+  color: var(--danger);
+}
+
+.field-source {
+  margin-left: var(--space-1);
+  padding: 0 6px;
+  border-radius: 4px;
+  background-color: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 /* ── Misc ────────────────────────────────────────────── */
@@ -1049,4 +1253,7 @@
   .modal-header { padding: var(--space-4) var(--space-5); }
   .modal-body { padding: var(--space-5); }
   .totals { gap: var(--space-2) var(--space-6); }
+  .oil-warning { flex-wrap: wrap; }
+  .oil-warning-text { flex-basis: calc(100% - 40px); }
+  .oil-warning-action { margin-left: 32px; }
 }
