@@ -1,44 +1,52 @@
-/* ── Design tokens — day (graphite, petroleum teal) ───── */
+/* ── Design tokens — day (asphalt, motorway green) ───── */
 :root {
   color-scheme: light;
 
-  --bg:           #fafafa;
-  --surface:      #ffffff;
+  --bg:           #e9ebec;
+  --surface:      #f7f8f8;
   --bg-elevated:  var(--surface);
-  --bg-raised:    #f4f4f5;
-  --bg-hover:     #ececee;
-  --toggle-on:    #ffffff;
+  --bg-raised:    #dfe2e4;
+  --bg-hover:     #d5d9dc;
+  --toggle-on:    #f7f8f8;
 
-  --fg:           #171717;
-  --fg-muted:     #525252;
-  --fg-dim:       #737373;
+  --fg:           #1a1d1f;
+  --fg-muted:     #4a5157;
+  --fg-dim:       #646c72;
 
-  --accent:       #006a5e;
-  --accent-hover: #005a50;
-  --accent-soft:  rgba(0, 106, 94, 0.08);
+  --accent:       #00653a;
+  --accent-hover: #00552f;
+  --accent-soft:  rgba(0, 101, 58, 0.10);
   --accent-fg:    #ffffff;
 
-  --economy:      #16a34a;
-  --warning:      #b45309;
-  --danger:       #dc2626;
-  --danger-fill:  #dc2626;
-  --danger-soft:  rgba(220, 38, 38, 0.08);
+  /* Guide-sign panel */
+  --sign-bg:      #00653a;
+  --sign-fg:      #ffffff;
+  --sign-muted:   rgba(255, 255, 255, 0.74);
+  --sign-rule:    rgba(255, 255, 255, 0.9);
+  --sign-off:     rgba(255, 255, 255, 0.22);
+  --sign-heavy:   #f6c445;
 
-  --border:        rgba(23, 23, 23, 0.08);
-  --border-strong: rgba(23, 23, 23, 0.14);
-  --gauge-off:     #e4e4e7;
+  --economy:      #00653a;
+  --warning:      #b86e00;
+  --danger:       #c62828;
+  --danger-fill:  #c62828;
+  --danger-soft:  rgba(198, 40, 40, 0.08);
+
+  --border:        rgba(26, 29, 31, 0.10);
+  --border-strong: rgba(26, 29, 31, 0.18);
+  --gauge-off:     #cdd2d5;
   --highlight:     rgba(255, 255, 255, 0.6);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.08);
+  --shadow-sm: 0 1px 2px rgba(26, 29, 31, 0.06);
+  --shadow-lg: 0 12px 32px rgba(26, 29, 31, 0.16);
 
-  --font-ui:   "Geist", system-ui, -apple-system, sans-serif;
-  --font-mono: "Geist Mono", "SF Mono", ui-monospace, monospace;
+  --font-ui:   "Overpass", system-ui, -apple-system, sans-serif;
+  --font-mono: "Overpass Mono", ui-monospace, monospace;
 
   --ease:     cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 140ms;
   --dur-menu: 200ms;
-  --dur-in:   400ms;
+  --dur-in:   320ms;
 
   --shell: 1200px;
 
@@ -58,30 +66,37 @@
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --bg:           #141415;
-  --surface:      #19191b;
-  --bg-raised:    #232325;
-  --bg-hover:     #2a2a2d;
-  --toggle-on:    #303033;
+  --bg:           #1c1f21;
+  --surface:      #24282b;
+  --bg-raised:    #2c3135;
+  --bg-hover:     #343a3e;
+  --toggle-on:    #3a4044;
 
-  --fg:           #ededed;
-  --fg-muted:     #a1a1a6;
-  --fg-dim:       #85858b;
+  --fg:           #e8eaeb;
+  --fg-muted:     #a9b0b4;
+  --fg-dim:       #8a9196;
 
-  --accent:       #3cc9b8;
-  --accent-hover: #5ad3c4;
-  --accent-soft:  rgba(60, 201, 184, 0.12);
-  --accent-fg:    #0f1413;
+  --accent:       #3dae70;
+  --accent-hover: #52bd82;
+  --accent-soft:  rgba(61, 174, 112, 0.14);
+  --accent-fg:    #0c1a12;
 
-  --economy:      #4cc38a;
-  --warning:      #e0a43a;
+  --sign-bg:      #0b5c36;
+  --sign-fg:      #f2f5f3;
+  --sign-muted:   rgba(242, 245, 243, 0.72);
+  --sign-rule:    rgba(242, 245, 243, 0.85);
+  --sign-off:     rgba(242, 245, 243, 0.18);
+  --sign-heavy:   #f2bd3a;
+
+  --economy:      #3dae70;
+  --warning:      #e3a008;
   --danger:       #e5484d;
   --danger-fill:  #c93338;
   --danger-soft:  rgba(229, 72, 77, 0.12);
 
-  --border:        rgba(237, 237, 237, 0.08);
-  --border-strong: rgba(237, 237, 237, 0.14);
-  --gauge-off:     #2a2a2d;
+  --border:        rgba(232, 234, 235, 0.09);
+  --border-strong: rgba(232, 234, 235, 0.16);
+  --gauge-off:     #3a4044;
   --highlight:     rgba(255, 255, 255, 0.04);
 
   --shadow-sm: none;
@@ -100,8 +115,8 @@ body {
   min-width: 320px;
   min-height: 100vh;
   font-family: var(--font-ui);
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 15px;
+  line-height: 22px;
   font-weight: 400;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;

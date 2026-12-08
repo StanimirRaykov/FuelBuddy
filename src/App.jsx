@@ -612,16 +612,6 @@ function App() {
       )
     : []
 
-  const latestKnownEconomy =
-    selectedCarStats?.lastEconomy ??
-    Object.values(carMetrics).find((metric) => metric.lastEconomy !== null)?.lastEconomy ??
-    null
-
-  const heroEconomy =
-    selectedCarStats?.averageEconomy ??
-    Object.values(carMetrics).find((m) => m.averageEconomy !== null)?.averageEconomy ??
-    null
-
   const handleAuthSubmit = async (event) => {
     event.preventDefault()
 
@@ -936,8 +926,9 @@ function App() {
     ? selectedCarStats.summaries.filter((summary) => summary.economyLPer100Km !== null)
     : []
 
-  const carDetails = (car) =>
-    [[car.make, car.model].filter(Boolean).join(' '), car.fuel_type].filter(Boolean).join(' · ')
+  const carModel = (car) => [car.make, car.model].filter(Boolean).join(' ')
+
+  const signEconomy = selectedCarStats?.averageEconomy ?? null
 
   if (loading) {
     return (
@@ -963,22 +954,50 @@ function App() {
       />
       <main className="app-shell">
       {session && (
-        <section className="overview" aria-label="Overview">
-          <div className="overview-figure">
-            <span className="eyebrow">Average consumption</span>
-            <div className="primary-value-row">
-              <span className={`primary-value${heroEconomy === null ? ' primary-value--dim' : ''}`}>
-                {heroEconomy !== null ? formatNumber(heroEconomy, 1) : '--'}
-              </span>
-              <span className="primary-unit">L/100km</span>
+        <>
+          <section className="road-sign" aria-label="Selected car">
+            <div className="road-sign-inner" key={selectedCar?.id ?? 'none'}>
+              <div className="sign-main">
+                <div className="sign-title">
+                  <h1 className="sign-name">{selectedCar ? selectedCar.name : 'No car selected'}</h1>
+                  {selectedCar && carModel(selectedCar) && (
+                    <span className="sign-model">{carModel(selectedCar)}</span>
+                  )}
+                </div>
+                <div className="sign-reading">
+                  <span className="sign-value">{formatNumber(signEconomy, 1)}</span>
+                  <span className="sign-unit">L/100km average</span>
+                </div>
+                {signEconomy !== null ? (
+                  <EconomyGauge value={signEconomy} size="lg" showLabel={false} />
+                ) : (
+                  <p className="sign-hint">
+                    {selectedCar
+                      ? 'Log two full fills to see consumption'
+                      : 'Add a car to start logging fills'}
+                  </p>
+                )}
+              </div>
+              {selectedCar && (
+                <dl className="sign-list">
+                  <div>
+                    <dt>Last cycle</dt>
+                    <dd>{formatNumber(selectedCarStats?.lastEconomy, 1)}</dd>
+                  </div>
+                  <div>
+                    <dt>Fills</dt>
+                    <dd>{selectedCarStats?.summaries.length ?? 0}</dd>
+                  </div>
+                  <div>
+                    <dt>Spent</dt>
+                    <dd>{formatCurrency(selectedCarStats?.totalSpent)}</dd>
+                  </div>
+                </dl>
+              )}
             </div>
-            {heroEconomy !== null ? (
-              <EconomyGauge value={heroEconomy} size="lg" showLabel={false} />
-            ) : (
-              <span className="overview-hint">Log two full fills to see consumption</span>
-            )}
-          </div>
-          <dl className="overview-stats">
+          </section>
+
+          <dl className="totals" aria-label="All cars">
             <div>
               <dt>Cars</dt>
               <dd>{cars.length}</dd>
@@ -993,14 +1012,14 @@ function App() {
             </div>
             <div>
               <dt>Litres</dt>
-              <dd>{refills.length > 0 ? <>{formatNumber(totalLitres, 1)}<span className="unit"> L</span></> : '--'}</dd>
+              <dd>{refills.length > 0 ? `${formatNumber(totalLitres, 1)} L` : '--'}</dd>
             </div>
             <div>
               <dt>Average price</dt>
-              <dd>{avgFuelPrice !== null ? <>{formatCurrency(avgFuelPrice)}<span className="unit"> /L</span></> : '--'}</dd>
+              <dd>{avgFuelPrice !== null ? `${formatCurrency(avgFuelPrice)}/L` : '--'}</dd>
             </div>
           </dl>
-        </section>
+        </>
       )}
 
       {notice ? (
@@ -1102,14 +1121,9 @@ function App() {
         </section>
       ) : (
         <div className="workspace">
-          <section className="panel garage-panel">
-            <div className="panel-head">
-              <div>
-                <h2>Garage</h2>
-                <p className="panel-sub">
-                  {cars.length === 1 ? '1 car' : `${cars.length} cars`}
-                </p>
-              </div>
+          <section className="garage-panel" aria-labelledby="garage-title">
+            <div className="section-head">
+              <h2 id="garage-title">Garage</h2>
               <button
                 type="button"
                 className="secondary-button button-sm"
@@ -1128,7 +1142,6 @@ function App() {
               <ul className="car-list">
                 {cars.map((car) => {
                   const metrics = carMetrics[car.id]
-                  const details = carDetails(car)
 
                   return (
                     <li key={car.id}>
@@ -1142,39 +1155,15 @@ function App() {
                       >
                         <div className="car-row-main">
                           <span className="car-name">{car.name}</span>
-                          <span className="car-meta">{details || 'No details'}</span>
+                          <span className="car-meta">
+                            {carModel(car) || 'No model set'}
+                            {car.fuel_type && <span className="car-fuel">{car.fuel_type}</span>}
+                          </span>
                         </div>
-                        <div className="row-actions" onClick={(e) => e.stopPropagation()}>
-                          <button
-                            type="button"
-                            className="card-action-btn"
-                            title="Edit car"
-                            aria-label={`Edit ${car.name}`}
-                            onClick={() => {
-                              setCarForm({
-                                name: car.name,
-                                make: car.make ?? '',
-                                model: car.model ?? '',
-                                tankCapacity: car.tank_capacity_liters ?? '',
-                                fuelType: car.fuel_type ?? '',
-                              })
-                              setEditCar(car)
-                            }}
-                          ><IconEdit /></button>
-                          <button
-                            type="button"
-                            className="card-action-btn card-action-btn--danger"
-                            title="Delete car"
-                            aria-label={`Delete ${car.name}`}
-                            onClick={() => handleDeleteCar(car)}
-                          ><IconDelete /></button>
-                        </div>
+                        <span className="car-figure">
+                          {metrics?.averageEconomy != null ? formatNumber(metrics.averageEconomy, 1) : '--'}
+                        </span>
                         <div className="car-row-foot">
-                          {metrics?.averageEconomy !== null && metrics?.averageEconomy !== undefined ? (
-                            <EconomyGauge value={metrics.averageEconomy} size="sm" showLabel={true} />
-                          ) : (
-                            <span className="car-stat">No consumption yet</span>
-                          )}
                           {car.tank_capacity_liters && metrics?.latestRefill ? (
                             <div className="tank-bar" title="Last fill compared with tank capacity">
                               <div
@@ -1185,6 +1174,31 @@ function App() {
                               />
                             </div>
                           ) : null}
+                          <div className="row-actions" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              className="card-action-btn"
+                              title="Edit car"
+                              aria-label={`Edit ${car.name}`}
+                              onClick={() => {
+                                setCarForm({
+                                  name: car.name,
+                                  make: car.make ?? '',
+                                  model: car.model ?? '',
+                                  tankCapacity: car.tank_capacity_liters ?? '',
+                                  fuelType: car.fuel_type ?? '',
+                                })
+                                setEditCar(car)
+                              }}
+                            ><IconEdit /></button>
+                            <button
+                              type="button"
+                              className="card-action-btn card-action-btn--danger"
+                              title="Delete car"
+                              aria-label={`Delete ${car.name}`}
+                              onClick={() => handleDeleteCar(car)}
+                            ><IconDelete /></button>
+                          </div>
                         </div>
                       </div>
                     </li>
@@ -1194,52 +1208,16 @@ function App() {
             )}
           </section>
 
-          <section className="panel detail-panel">
-            <div className="panel-head">
-              <div>
-                <h2>{selectedCar ? selectedCar.name : 'History'}</h2>
-                <p className="panel-sub">
-                  {selectedCar && carDetails(selectedCar)
-                    ? carDetails(selectedCar)
-                    : 'Full-to-full cycles show calculated consumption'}
-                </p>
-              </div>
-              {cars.length > 0 && (
-                <button
-                  type="button"
-                  className="primary-button button-sm"
-                  onClick={() => setShowAddRefill(true)}
-                >
-                  <IconPlus />
-                  Log fill
-                </button>
-              )}
-            </div>
-
+          <div className="detail-panel">
             {selectedCar ? (
               <>
-                <dl className="car-stats">
-                  <div>
-                    <dt>Average</dt>
-                    <dd>{formatNumber(selectedCarStats?.averageEconomy, 1)}<span className="unit"> L/100km</span></dd>
-                  </div>
-                  <div>
-                    <dt>Last cycle</dt>
-                    <dd>{formatNumber(selectedCarStats?.lastEconomy, 1)}<span className="unit"> L/100km</span></dd>
-                  </div>
-                  <div>
-                    <dt>Total spend</dt>
-                    <dd>{formatCurrency(selectedCarStats?.totalSpent)}</dd>
-                  </div>
-                </dl>
-
-                <div className="chart-block">
-                  <div className="chart-head">
-                    <span>L/100km per full-to-full cycle</span>
-                    {selectedCycles.length >= 2 && selectedCarStats?.averageEconomy !== null && (
+                <section className="detail-section" aria-labelledby="trend-title">
+                  <div className="section-head">
+                    <h2 id="trend-title">Consumption per cycle</h2>
+                    {selectedCycles.length >= 2 && selectedCarStats?.averageEconomy != null && (
                       <span className="chart-key">
                         <span className="chart-key-line" aria-hidden="true" />
-                        Average {formatNumber(selectedCarStats.averageEconomy, 1)}
+                        Average {formatNumber(selectedCarStats.averageEconomy, 1)} L/100km
                       </span>
                     )}
                   </div>
@@ -1247,87 +1225,116 @@ function App() {
                     cycles={selectedCycles}
                     average={selectedCarStats?.averageEconomy ?? null}
                   />
-                </div>
+                </section>
 
-                {selectedCarHistory.length === 0 ? (
-                  <p className="empty-state">No fills logged for this car yet.</p>
-                ) : (
-                  <div className="history">
-                    <div className="history-head" aria-hidden="true">
-                      <span>Date</span>
-                      <span className="num">Litres</span>
-                      <span className="num">Price/L</span>
-                      <span className="num">Total</span>
-                      <span>Consumption</span>
-                      <span />
-                    </div>
-                    <ul className="history-list">
-                      {selectedCarHistory.map((refill) => (
-                        <li key={refill.id} className="fill-row">
-                          <div className="fill-when">
-                            <span className="fill-date">{formatDate(refill.filled_at)}</span>
-                            <span className="fill-meta">
-                              {formatKm(refill.odometer_km)} · {refill.fill_to_top ? 'Full' : 'Partial'}
-                            </span>
-                          </div>
-                          <div className="fill-cell fill-cell--litres" data-label="Litres">
-                            {formatNumber(refill.fuel_amount_liters)} L
-                          </div>
-                          <div className="fill-cell fill-cell--price" data-label="Price/L">
-                            {formatCurrency(refill.fuel_price)}
-                          </div>
-                          <div className="fill-cell fill-cell--total" data-label="Total">
-                            {formatCurrency(refill.totalCost)}
-                          </div>
-                          <div className="fill-economy">
-                            {refill.economyLPer100Km !== null ? (
-                              <EconomyGauge value={refill.economyLPer100Km} size="sm" showLabel={true} />
-                            ) : (
-                              <span className="fill-pending">Pending next full fill</span>
-                            )}
-                            {refill.distanceKm !== null && (
-                              <span className="fill-meta">{formatKm(refill.distanceKm)} cycle</span>
-                            )}
-                          </div>
-                          <div className="row-actions">
-                            <button
-                              type="button"
-                              className="card-action-btn"
-                              title="Edit fill"
-                              aria-label="Edit fill"
-                              onClick={() => {
-                                const d = new Date(refill.filled_at)
-                                const local = new Date(d - d.getTimezoneOffset() * 60000)
-                                  .toISOString().slice(0, 16)
-                                setRefillForm({
-                                  carId: refill.car_id,
-                                  odometer: refill.odometer_km,
-                                  fuelPrice: refill.fuel_price,
-                                  fuelAmount: refill.fuel_amount_liters,
-                                  fillToTop: refill.fill_to_top,
-                                  filledAt: local,
-                                })
-                                setEditRefill(refill)
-                              }}
-                            ><IconEdit /></button>
-                            <button
-                              type="button"
-                              className="card-action-btn card-action-btn--danger"
-                              title="Delete fill"
-                              aria-label="Delete fill"
-                              onClick={() => handleDeleteRefill(refill)}
-                            ><IconDelete /></button>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
+                <section className="detail-section" aria-labelledby="history-title">
+                  <div className="section-head">
+                    <h2 id="history-title">Fill history</h2>
+                    <button
+                      type="button"
+                      className="primary-button button-sm"
+                      onClick={() => setShowAddRefill(true)}
+                    >
+                      <IconPlus />
+                      Log fill
+                    </button>
                   </div>
-                )}
+
+                  {selectedCarHistory.length === 0 ? (
+                    <p className="empty-state">No fills logged for this car yet. Log a fill after your next visit to the pump.</p>
+                  ) : (
+                    <div className="history">
+                      <div className="history-head" aria-hidden="true">
+                        <span>Date</span>
+                        <span className="num">Odometer</span>
+                        <span className="num">Litres</span>
+                        <span className="num">Price/L</span>
+                        <span className="num">Total</span>
+                        <span>Consumption</span>
+                        <span />
+                      </div>
+                      <ul className="history-list">
+                        {selectedCarHistory.map((refill) => (
+                          <li key={refill.id} className="fill-row">
+                            <div className="fill-date">{formatDate(refill.filled_at)}</div>
+                            <div className="fill-cell fill-cell--odo" data-label="Odometer">
+                              {formatKm(refill.odometer_km)}
+                            </div>
+                            <div className="fill-cell fill-cell--litres" data-label="Litres">
+                              {formatNumber(refill.fuel_amount_liters)} L
+                            </div>
+                            <div className="fill-cell fill-cell--price" data-label="Price/L">
+                              {formatCurrency(refill.fuel_price)}
+                            </div>
+                            <div className="fill-cell fill-cell--total" data-label="Total">
+                              {formatCurrency(refill.totalCost)}
+                            </div>
+                            <div className="fill-economy" data-label="Consumption">
+                              {refill.economyLPer100Km !== null ? (
+                                <>
+                                  <EconomyGauge value={refill.economyLPer100Km} size="sm" showLabel={true} />
+                                  <span className="fill-note">over {formatKm(refill.distanceKm)}</span>
+                                </>
+                              ) : (
+                                <span className="fill-note">
+                                  {refill.fill_to_top ? 'Pending next full fill' : 'Partial fill'}
+                                </span>
+                              )}
+                            </div>
+                            <div className="row-actions">
+                              <button
+                                type="button"
+                                className="card-action-btn"
+                                title="Edit fill"
+                                aria-label="Edit fill"
+                                onClick={() => {
+                                  const d = new Date(refill.filled_at)
+                                  const local = new Date(d - d.getTimezoneOffset() * 60000)
+                                    .toISOString().slice(0, 16)
+                                  setRefillForm({
+                                    carId: refill.car_id,
+                                    odometer: refill.odometer_km,
+                                    fuelPrice: refill.fuel_price,
+                                    fuelAmount: refill.fuel_amount_liters,
+                                    fillToTop: refill.fill_to_top,
+                                    filledAt: local,
+                                  })
+                                  setEditRefill(refill)
+                                }}
+                              ><IconEdit /></button>
+                              <button
+                                type="button"
+                                className="card-action-btn card-action-btn--danger"
+                                title="Delete fill"
+                                aria-label="Delete fill"
+                                onClick={() => handleDeleteRefill(refill)}
+                              ><IconDelete /></button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </section>
               </>
             ) : (
-              <p className="empty-state">Select a car to see its fill history.</p>
+              <div className="empty-block">
+                <p className="empty-state">
+                  {cars.length === 0 ? 'Your fill history will show here once you add a car.' : 'Select a car to see its fill history.'}
+                </p>
+                {cars.length > 0 && (
+                  <button
+                    type="button"
+                    className="primary-button button-sm"
+                    onClick={() => setShowAddRefill(true)}
+                  >
+                    <IconPlus />
+                    Log fill
+                  </button>
+                )}
+              </div>
             )}
-          </section>
+          </div>
         </div>
       )}
     </main>
