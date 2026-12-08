@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import { isSupabaseConfigured, supabase } from './lib/supabase'
 
@@ -54,6 +54,17 @@ const formatCurrency = (value) => {
     maximumFractionDigits: 2,
   }).format(Number(value))
 }
+
+const formatKm = (value) => {
+  if (value === null || value === undefined || Number.isNaN(Number(value))) {
+    return '--'
+  }
+
+  return `${new Intl.NumberFormat('en-IE', { maximumFractionDigits: 0 }).format(Number(value))} km`
+}
+
+const formatShortDate = (value) =>
+  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(new Date(value))
 
 const formatDate = (value) => {
   if (!value) {
@@ -162,82 +173,84 @@ const getInitialDarkMode = () => {
 const GAUGE_MAX = 15
 const GAUGE_SEGMENTS = 20
 
+const economyTone = (value) => {
+  if (value <= 6.5) return 'good'
+  if (value <= 9) return 'steady'
+  return 'heavy'
+}
+
+function Icon({ children, size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  )
+}
+
 const IconEdit = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-       strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
-    <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
-  </svg>
+  <Icon>
+    <path d="M12 20h9" />
+    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
+  </Icon>
 )
 
 const IconDelete = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-       strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <polyline points="3 6 5 6 21 6"/>
-    <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/>
-    <path d="M10 11v6M14 11v6"/>
-    <path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
-  </svg>
+  <Icon>
+    <path d="M3 6h18" />
+    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+    <path d="M10 11v6M14 11v6" />
+    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+  </Icon>
 )
 
 const IconClose = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-       strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <line x1="18" y1="6" x2="6" y2="18"/>
-    <line x1="6" y1="6" x2="18" y2="18"/>
-  </svg>
+  <Icon>
+    <path d="M18 6 6 18M6 6l12 12" />
+  </Icon>
 )
 
 const IconSun = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="12" cy="12" r="5"/>
-    <line x1="12" y1="1" x2="12" y2="3"/>
-    <line x1="12" y1="21" x2="12" y2="23"/>
-    <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
-    <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-    <line x1="1" y1="12" x2="3" y2="12"/>
-    <line x1="21" y1="12" x2="23" y2="12"/>
-    <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
-    <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-  </svg>
+  <Icon>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+  </Icon>
 )
 
 const IconMoon = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
-  </svg>
+  <Icon>
+    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z" />
+  </Icon>
 )
 
-function getSegmentColor(index) {
-  if (index <= 6)  return '#00c870'
-  if (index <= 10) return '#f0a820'
-  if (index <= 14) return '#e05010'
-  return '#d43030'
-}
+const IconPlus = () => (
+  <Icon>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+)
+
+const IconAlert = () => (
+  <Icon size={20}>
+    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3z" />
+    <path d="M12 9v4M12 17h.01" />
+  </Icon>
+)
 
 function EconomyGauge({ value, size = 'md', showLabel = true }) {
   const filled = value !== null
     ? Math.min(Math.max(0, Math.round((value / GAUGE_MAX) * GAUGE_SEGMENTS)), GAUGE_SEGMENTS)
     : 0
+  const tone = value !== null ? economyTone(value) : 'none'
 
   return (
     <div
-      className={`economy-gauge economy-gauge--${size}`}
+      className={`economy-gauge economy-gauge--${size} economy-gauge--${tone}`}
       role="img"
       aria-label={value !== null ? `${value.toFixed(1)} L/100km` : 'No consumption data'}
     >
       <div className="gauge-segments">
         {Array.from({ length: GAUGE_SEGMENTS }, (_, i) => (
-          <span
-            key={i}
-            className={`gauge-seg${i < filled ? ' gauge-seg--filled' : ''}`}
-            style={i < filled ? {
-              backgroundColor: getSegmentColor(i),
-              animationDelay: `${i * 30}ms`,
-            } : undefined}
-          />
+          <span key={i} className={i < filled ? 'gauge-seg gauge-seg--filled' : 'gauge-seg'} />
         ))}
       </div>
       {showLabel && value !== null && (
@@ -249,21 +262,103 @@ function EconomyGauge({ value, size = 'md', showLabel = true }) {
   )
 }
 
-function TumblingNumber({ value }) {
-  const chars = String(value).split('')
+function useElementWidth() {
+  const ref = useRef(null)
+  const [width, setWidth] = useState(0)
+
+  useEffect(() => {
+    const node = ref.current
+    if (!node) return undefined
+    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width))
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  return [ref, width]
+}
+
+const smoothPath = (points) =>
+  points.reduce((path, [px, py], i) => {
+    if (i === 0) return `M${px},${py}`
+    const [qx, qy] = points[i - 1]
+    const mx = (qx + px) / 2
+    return `${path} C${mx},${qy} ${mx},${py} ${px},${py}`
+  }, '')
+
+function ConsumptionChart({ cycles, average }) {
+  const [ref, width] = useElementWidth()
+  const height = 220
+  const hasTrend = cycles.length >= 2
+
+  let chart = null
+
+  if (hasTrend && width > 0) {
+    const pad = { top: 12, right: 12, bottom: 28, left: 40 }
+    const innerW = width - pad.left - pad.right
+    const innerH = height - pad.top - pad.bottom
+    const values = cycles.map((cycle) => cycle.economyLPer100Km)
+    const lo = Math.min(...values, average ?? Infinity)
+    const hi = Math.max(...values, average ?? -Infinity)
+    const rawStep = Math.max(hi - lo, 1) / 3
+    const magnitude = 10 ** Math.floor(Math.log10(rawStep))
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * magnitude).find((s) => s >= rawStep)
+    const min = Math.max(0, Math.floor(lo / step) * step)
+    const max = Math.ceil(hi / step) * step
+    const ticks = Array.from(
+      { length: Math.round((max - min) / step) + 1 },
+      (_, i) => min + i * step,
+    )
+    const tickDigits = step % 1 === 0 ? 0 : 1
+
+    const x = (i) => pad.left + (i * innerW) / (cycles.length - 1)
+    const y = (v) => pad.top + (1 - (v - min) / (max - min)) * innerH
+    const points = cycles.map((cycle, i) => [x(i), y(cycle.economyLPer100Km)])
+    const line = smoothPath(points)
+    const baseline = pad.top + innerH
+    const area = `${line} L${points[points.length - 1][0]},${baseline} L${points[0][0]},${baseline} Z`
+
+    const last = cycles.length - 1
+    const labelIndexes = [...new Set([0, Math.round(last / 2), last])]
+      .filter((i) => cycles.length >= 5 || i === 0 || i === last)
+
+    chart = (
+      <svg width={width} height={height} role="img"
+           aria-label={`Consumption over ${cycles.length} cycles`}>
+        {ticks.map((tick) => (
+          <g key={tick}>
+            <line className="chart-grid" x1={pad.left} x2={width - pad.right} y1={y(tick)} y2={y(tick)} />
+            <text className="chart-tick" x={pad.left - 8} y={y(tick)} dy="0.32em" textAnchor="end">
+              {tick.toFixed(tickDigits)}
+            </text>
+          </g>
+        ))}
+        {labelIndexes.map((i) => (
+          <text key={i} className="chart-tick" x={x(i)} y={height - 8}
+                textAnchor={i === 0 ? 'start' : i === last ? 'end' : 'middle'}>
+            {formatShortDate(cycles[i].filled_at)}
+          </text>
+        ))}
+        <path className="chart-area" d={area} />
+        {average !== null && (
+          <line className="chart-avg" x1={pad.left} x2={width - pad.right} y1={y(average)} y2={y(average)} />
+        )}
+        <path className="chart-line" d={line} />
+        {points.map(([px, py], i) => (
+          <circle key={cycles[i].id} cx={px} cy={py} r={i === last ? 4.5 : 3}
+                  className={i === last ? 'chart-point chart-point--last' : 'chart-point'}>
+            <title>{`${formatShortDate(cycles[i].filled_at)} · ${cycles[i].economyLPer100Km.toFixed(1)} L/100km`}</title>
+          </circle>
+        ))}
+      </svg>
+    )
+  }
+
   return (
-    <span className="tumbling-number" aria-label={value}>
-      {chars.map((char, i) => (
-        <span
-          key={`${value}-${i}`}
-          className={`tumbling-char${char === '.' || char === ',' ? ' tumbling-char--punct' : ''}`}
-          style={{ animationDelay: `${i * 45}ms` }}
-          aria-hidden="true"
-        >
-          {char}
-        </span>
-      ))}
-    </span>
+    <div className={hasTrend ? 'chart' : 'chart chart--empty'} ref={ref}>
+      {hasTrend ? chart : (
+        <p className="chart-empty">The trend appears after two full-to-full cycles</p>
+      )}
+    </div>
   )
 }
 
@@ -305,13 +400,14 @@ function ConfirmDialog({ message, detail, confirmLabel = 'Delete', onConfirm, on
   return (
     <div className="modal-overlay" onClick={onCancel} role="alertdialog" aria-modal="true">
       <div className="confirm-panel" onClick={(e) => e.stopPropagation()}>
-        <div className="confirm-icon">⚠</div>
+        <span className="confirm-icon"><IconAlert /></span>
         <h2 className="confirm-title">{message}</h2>
         {detail && <p className="confirm-detail">{detail}</p>}
         <div className="confirm-actions">
           <button type="button" className="secondary-button" onClick={onCancel}>Cancel</button>
           <button type="button" className="danger-button" onClick={onConfirm}>{confirmLabel}</button>
-        </div>      </div>
+        </div>
+      </div>
     </div>
   )
 }
@@ -325,12 +421,17 @@ function AppNav({ title, darkMode, onToggleDark, session, onSignOut, busyAction,
     <header className="app-nav">
       <div className="nav-inner">
         <span className="nav-brand">
-          <svg className="nav-gauge-icon" width="14" height="16" viewBox="0 0 14 16" fill="currentColor" aria-hidden="true">
+          <svg className="nav-mark" width="12" height="14" viewBox="0 0 14 16" fill="currentColor" aria-hidden="true">
             <path d="M7 0C7 0 1 8.2 1 11.5C1 14.04 3.686 16 7 16C10.314 16 13 14.04 13 11.5C13 8.2 7 0 7 0Z"/>
           </svg>
-          {title.toUpperCase()}
+          {title}
         </span>
         <div className="nav-actions">
+          {session && (
+            <span className="nav-email" title={session.user.email}>
+              {session.user.email}
+            </span>
+          )}
           <button
             type="button"
             className="icon-button"
@@ -342,9 +443,6 @@ function AppNav({ title, darkMode, onToggleDark, session, onSignOut, busyAction,
           </button>
           {session && (
             <>
-              <span className="nav-email" title={session.user.email}>
-                {session.user.email}
-              </span>
               <button
                 type="button"
                 className="icon-button icon-button--wide"
@@ -446,7 +544,7 @@ function App() {
     }
 
     const loadData = async () => {
-      setBusyAction('Loading your garage...')
+      setBusyAction('Loading your garage…')
 
       const [
         { data: carsData, error: carsError },
@@ -531,7 +629,7 @@ function App() {
       return
     }
 
-    setBusyAction(authMode === 'signIn' ? 'Signing in...' : 'Creating account...')
+    setBusyAction(authMode === 'signIn' ? 'Signing in…' : 'Creating account…')
     setNotice(null)
 
     const credentials = {
@@ -555,7 +653,7 @@ function App() {
       type: 'success',
       text:
         authMode === 'signIn'
-          ? 'Signed in successfully.'
+          ? 'Signed in'
           : 'Account created. If email confirmation is enabled, check your inbox.',
     })
     setBusyAction('')
@@ -566,7 +664,7 @@ function App() {
       return
     }
 
-    setBusyAction('Signing out...')
+    setBusyAction('Signing out…')
     setNotice(null)
 
     const { error } = await supabase.auth.signOut()
@@ -590,7 +688,7 @@ function App() {
       return
     }
 
-    setBusyAction('Saving car...')
+    setBusyAction('Saving car…')
     setNotice(null)
 
     const carPayload = {
@@ -617,7 +715,7 @@ function App() {
     setCars((currentValue) => [data, ...currentValue])
     setSelectedCarId(data.id)
     setCarForm(carInitialState)
-    setNotice({ type: 'success', text: `${data.name} added to your garage.` })
+    setNotice({ type: 'success', text: `${data.name} added to your garage` })
     setShowAddCar(false)
     setBusyAction('')
   }
@@ -632,7 +730,7 @@ function App() {
     const carId = refillForm.carId || selectedCarId
 
     if (!carId) {
-      setNotice({ type: 'error', text: 'Add a car before saving refills.' })
+      setNotice({ type: 'error', text: 'Add a car before logging fills' })
       return
     }
 
@@ -649,12 +747,12 @@ function App() {
     ) {
       setNotice({
         type: 'error',
-        text: `Odometer must be greater than the latest saved value (${formatNumber(latestCarOdometer, 1)} km).`,
+        text: `Odometer must be greater than the latest saved value (${formatKm(latestCarOdometer)})`,
       })
       return
     }
 
-    setBusyAction('Saving refill...')
+    setBusyAction('Saving fill…')
     setNotice(null)
 
     const refillPayload = {
@@ -686,7 +784,7 @@ function App() {
       carId,
       filledAt: getDefaultDateTime(),
     })
-    setNotice({ type: 'success', text: 'Refill saved.' })
+    setNotice({ type: 'success', text: 'Fill saved' })
     setShowAddRefill(false)
     setBusyAction('')
   }
@@ -695,7 +793,7 @@ function App() {
     event.preventDefault()
     if (!session || !supabase || !editCar) return
 
-    setBusyAction('Saving changes...')
+    setBusyAction('Saving changes…')
     setNotice(null)
 
     const { data, error } = await supabase
@@ -720,19 +818,19 @@ function App() {
     setCars((current) => current.map((c) => (c.id === data.id ? data : c)))
     setEditCar(null)
     setCarForm(carInitialState)
-    setNotice({ type: 'success', text: `${data.name} updated.` })
+    setNotice({ type: 'success', text: `${data.name} updated` })
     setBusyAction('')
   }
 
   const handleDeleteCar = async (car) => {
     setConfirmDialog({
       message: `Delete "${car.name}"?`,
-      detail: 'This will permanently delete the car and all its refill history.',
-      confirmLabel: 'Yes, delete',
+      detail: 'This will permanently delete the car and all its fill history.',
+      confirmLabel: 'Delete',
       onConfirm: async () => {
         setConfirmDialog(null)
         if (!session || !supabase) return
-        setBusyAction('Deleting car...')
+        setBusyAction('Deleting car…')
         setNotice(null)
         await supabase.from('refills').delete().eq('car_id', car.id)
         const { error } = await supabase.from('cars').delete().eq('id', car.id)
@@ -740,7 +838,7 @@ function App() {
         setCars((current) => current.filter((c) => c.id !== car.id))
         setRefills((current) => current.filter((r) => r.car_id !== car.id))
         setSelectedCarId((current) => (current === car.id ? '' : current))
-        setNotice({ type: 'success', text: `${car.name} deleted.` })
+        setNotice({ type: 'success', text: `${car.name} deleted` })
         setBusyAction('')
       },
     })
@@ -750,7 +848,7 @@ function App() {
     event.preventDefault()
     if (!session || !supabase || !editRefill) return
 
-    setBusyAction('Saving changes...')
+    setBusyAction('Saving changes…')
     setNotice(null)
 
     const { data, error } = await supabase
@@ -775,24 +873,24 @@ function App() {
     setRefills((current) => current.map((r) => (r.id === data.id ? data : r)))
     setEditRefill(null)
     setRefillForm({ ...refillInitialState, filledAt: getDefaultDateTime() })
-    setNotice({ type: 'success', text: 'Refill updated.' })
+    setNotice({ type: 'success', text: 'Fill updated' })
     setBusyAction('')
   }
 
   const handleDeleteRefill = async (refill) => {
     setConfirmDialog({
-      message: 'Delete this refill?',
-      detail: `${formatNumber(refill.odometer_km, 1)} km · ${formatNumber(refill.fuel_amount_liters)} L · ${formatDate(refill.filled_at)}`,
-      confirmLabel: 'Yes, delete',
+      message: 'Delete this fill?',
+      detail: `${formatKm(refill.odometer_km)} · ${formatNumber(refill.fuel_amount_liters)} L · ${formatDate(refill.filled_at)}`,
+      confirmLabel: 'Delete',
       onConfirm: async () => {
         setConfirmDialog(null)
         if (!session || !supabase) return
-        setBusyAction('Deleting refill...')
+        setBusyAction('Deleting fill…')
         setNotice(null)
         const { error } = await supabase.from('refills').delete().eq('id', refill.id)
         if (error) { setNotice({ type: 'error', text: error.message }); setBusyAction(''); return }
         setRefills((current) => current.filter((r) => r.id !== refill.id))
-        setNotice({ type: 'success', text: 'Refill deleted.' })
+        setNotice({ type: 'success', text: 'Fill deleted' })
         setBusyAction('')
       },
     })
@@ -802,7 +900,7 @@ function App() {
     event.preventDefault()
     if (!session || !supabase) return
 
-    setBusyAction('Saving profile...')
+    setBusyAction('Saving profile…')
     setNotice(null)
 
     const updates = []
@@ -829,19 +927,24 @@ function App() {
 
     setProfile((p) => ({ ...p, display_name: profileForm.displayName.trim() || null }))
     setProfileForm((f) => ({ ...f, newPassword: '' }))
-    setNotice({ type: 'success', text: 'Profile saved.' })
+    setNotice({ type: 'success', text: 'Profile saved' })
     setShowProfile(false)
     setBusyAction('')
   }
+
+  const selectedCycles = selectedCarStats
+    ? selectedCarStats.summaries.filter((summary) => summary.economyLPer100Km !== null)
+    : []
+
+  const carDetails = (car) =>
+    [[car.make, car.model].filter(Boolean).join(' '), car.fuel_type].filter(Boolean).join(' · ')
 
   if (loading) {
     return (
       <>
         <AppNav title={appTitle} darkMode={darkMode} onToggleDark={toggleDark} />
         <main className="app-shell">
-          <div className="loading-cluster">
-            <span className="loading-label">Loading garage…</span>
-          </div>
+          <p className="loading-label">Loading garage</p>
         </main>
       </>
     )
@@ -859,51 +962,46 @@ function App() {
         onOpenProfile={() => setShowProfile(true)}
       />
       <main className="app-shell">
-      <section className="primary-cluster">
-        <div className="primary-readout">
-          <span className="primary-readout-label">Average consumption</span>
-          <div className="primary-value-row">
-            <span className={`primary-value tabular-nums${heroEconomy === null ? ' primary-value--dim' : ''}`}>
-              {heroEconomy !== null
-                ? <TumblingNumber key={formatNumber(heroEconomy, 1)} value={formatNumber(heroEconomy, 1)} />
-                : '--'
-              }
-            </span>
-            <span className="primary-unit">L/100km</span>
+      {session && (
+        <section className="overview" aria-label="Overview">
+          <div className="overview-figure">
+            <span className="eyebrow">Average consumption</span>
+            <div className="primary-value-row">
+              <span className={`primary-value${heroEconomy === null ? ' primary-value--dim' : ''}`}>
+                {heroEconomy !== null ? formatNumber(heroEconomy, 1) : '--'}
+              </span>
+              <span className="primary-unit">L/100km</span>
+            </div>
+            {heroEconomy !== null ? (
+              <EconomyGauge value={heroEconomy} size="lg" showLabel={false} />
+            ) : (
+              <span className="overview-hint">Log two full fills to see consumption</span>
+            )}
           </div>
-          {heroEconomy !== null && (
-            <EconomyGauge value={heroEconomy} size="lg" showLabel={false} />
-          )}
-        </div>
-        <div className="stat-pods">
-          <div className="stat-pod">
-            <span className="stat-value tabular-nums">{cars.length}</span>
-            <span className="stat-label">Vehicles</span>
-          </div>
-          <div className="stat-pod">
-            <span className="stat-value tabular-nums">{refills.length}</span>
-            <span className="stat-label">Fills</span>
-          </div>
-          <div className="stat-pod">
-            <span className="stat-value tabular-nums">
-              {formatCurrency(totalSpend)}
-            </span>
-            <span className="stat-label">Spent</span>
-          </div>
-          <div className="stat-pod">
-            <span className="stat-value tabular-nums">
-              {refills.length > 0 ? `${formatNumber(totalLitres)} L` : '--'}
-            </span>
-            <span className="stat-label">Total Litres</span>
-          </div>
-          <div className="stat-pod">
-            <span className="stat-value tabular-nums">
-              {formatCurrency(avgFuelPrice)}
-            </span>
-            <span className="stat-label">Avg Price/L</span>
-          </div>
-        </div>
-      </section>
+          <dl className="overview-stats">
+            <div>
+              <dt>Cars</dt>
+              <dd>{cars.length}</dd>
+            </div>
+            <div>
+              <dt>Fills</dt>
+              <dd>{refills.length}</dd>
+            </div>
+            <div>
+              <dt>Spent</dt>
+              <dd>{formatCurrency(totalSpend)}</dd>
+            </div>
+            <div>
+              <dt>Litres</dt>
+              <dd>{refills.length > 0 ? <>{formatNumber(totalLitres, 1)}<span className="unit"> L</span></> : '--'}</dd>
+            </div>
+            <div>
+              <dt>Average price</dt>
+              <dd>{avgFuelPrice !== null ? <>{formatCurrency(avgFuelPrice)}<span className="unit"> /L</span></> : '--'}</dd>
+            </div>
+          </dl>
+        </section>
+      )}
 
       {notice ? (
         <section
@@ -936,27 +1034,29 @@ function App() {
         </section>
       ) : !session ? (
         <section className="card auth-card">
+          <div className="auth-tabs" role="tablist" aria-label="Authentication mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={authMode === 'signIn'}
+              className={authMode === 'signIn' ? 'toggle active' : 'toggle'}
+              onClick={() => setAuthMode('signIn')}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={authMode === 'signUp'}
+              className={authMode === 'signUp' ? 'toggle active' : 'toggle'}
+              onClick={() => setAuthMode('signUp')}
+            >
+              Register
+            </button>
+          </div>
           <div className="auth-header">
-            <div className="auth-tabs" role="tablist" aria-label="Authentication mode">
-              <button
-                type="button"
-                className={authMode === 'signIn' ? 'toggle active' : 'toggle'}
-                onClick={() => setAuthMode('signIn')}
-              >
-                Sign in
-              </button>
-              <button
-                type="button"
-                className={authMode === 'signUp' ? 'toggle active' : 'toggle'}
-                onClick={() => setAuthMode('signUp')}
-              >
-                Register
-              </button>
-            </div>
-            <div>
-              <h2>{authMode === 'signIn' ? 'Sign in' : 'Create account'}</h2>
-              <p>Access your garage with email and password.</p>
-            </div>
+            <h1>{authMode === 'signIn' ? `Sign in to ${appTitle}` : `Create your ${appTitle} account`}</h1>
+            <p>Log every fill and see what each car really uses per 100 km</p>
           </div>
 
           <form className="stack" onSubmit={handleAuthSubmit}>
@@ -972,6 +1072,7 @@ function App() {
                   }))
                 }
                 placeholder="you@example.com"
+                autoComplete="email"
                 required
               />
             </label>
@@ -987,59 +1088,68 @@ function App() {
                     password: event.target.value,
                   }))
                 }
-                placeholder="Minimum 6 characters"
+                placeholder="At least 6 characters"
+                autoComplete={authMode === 'signIn' ? 'current-password' : 'new-password'}
                 minLength="6"
                 required
               />
             </label>
 
             <button className="primary-button" type="submit" disabled={Boolean(busyAction)}>
-              {authMode === 'signIn' ? 'Continue' : 'Create account'}
+              {authMode === 'signIn' ? 'Sign in' : 'Create account'}
             </button>
           </form>
         </section>
       ) : (
-        <>
-          <section className="card">
-            <div className="section-heading">
+        <div className="workspace">
+          <section className="panel garage-panel">
+            <div className="panel-head">
               <div>
                 <h2>Garage</h2>
-                <p>Select a vehicle to view its history.</p>
+                <p className="panel-sub">
+                  {cars.length === 1 ? '1 car' : `${cars.length} cars`}
+                </p>
               </div>
               <button
                 type="button"
-                className="primary-button add-btn"
+                className="secondary-button button-sm"
                 onClick={() => setShowAddCar(true)}
               >
-                + Register vehicle
+                <IconPlus />
+                Add car
               </button>
             </div>
 
             {cars.length === 0 ? (
               <p className="empty-state">
-                No vehicles registered. Register your first vehicle to begin tracking.
+                No cars yet. Add your first car to start logging fills.
               </p>
             ) : (
-              <div className="car-grid">
+              <ul className="car-list">
                 {cars.map((car) => {
                   const metrics = carMetrics[car.id]
+                  const details = carDetails(car)
 
                   return (
-                    <div
-                      key={car.id}
-                      className={selectedCarId === car.id ? 'car-card active' : 'car-card'}
-                      onClick={() => setSelectedCarId(car.id)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => e.key === 'Enter' && setSelectedCarId(car.id)}
-                    >
-                      <div className="car-card-top">
-                        <span className="car-name">{car.name}</span>
-                        <div className="car-card-actions" onClick={(e) => e.stopPropagation()}>
+                    <li key={car.id}>
+                      <div
+                        className={selectedCarId === car.id ? 'car-row active' : 'car-row'}
+                        onClick={() => setSelectedCarId(car.id)}
+                        role="button"
+                        tabIndex={0}
+                        aria-pressed={selectedCarId === car.id}
+                        onKeyDown={(e) => e.key === 'Enter' && setSelectedCarId(car.id)}
+                      >
+                        <div className="car-row-main">
+                          <span className="car-name">{car.name}</span>
+                          <span className="car-meta">{details || 'No details'}</span>
+                        </div>
+                        <div className="row-actions" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
                             className="card-action-btn"
-                            title="Modify vehicle"
+                            title="Edit car"
+                            aria-label={`Edit ${car.name}`}
                             onClick={() => {
                               setCarForm({
                                 name: car.name,
@@ -1054,93 +1164,137 @@ function App() {
                           <button
                             type="button"
                             className="card-action-btn card-action-btn--danger"
-                            title="Remove vehicle"
+                            title="Delete car"
+                            aria-label={`Delete ${car.name}`}
                             onClick={() => handleDeleteCar(car)}
                           ><IconDelete /></button>
                         </div>
-                      </div>
-                      <span className="car-meta">
-                        {[car.make, car.model].filter(Boolean).join(' ')}
-                        {car.fuel_type ? ` · ${car.fuel_type}` : ''}
-                      </span>
-                      {car.tank_capacity_liters && metrics?.latestRefill ? (
-                        <div className="tank-bar" title={`Est. tank level`}>
-                          <div
-                            className="tank-fill"
-                            style={{
-                              width: `${Math.min(100, (Number(metrics.latestRefill.fuel_amount_liters) / car.tank_capacity_liters) * 100)}%`,
-                            }}
-                          />
+                        <div className="car-row-foot">
+                          {metrics?.averageEconomy !== null && metrics?.averageEconomy !== undefined ? (
+                            <EconomyGauge value={metrics.averageEconomy} size="sm" showLabel={true} />
+                          ) : (
+                            <span className="car-stat">No consumption yet</span>
+                          )}
+                          {car.tank_capacity_liters && metrics?.latestRefill ? (
+                            <div className="tank-bar" title="Last fill compared with tank capacity">
+                              <div
+                                className="tank-fill"
+                                style={{
+                                  width: `${Math.min(100, (Number(metrics.latestRefill.fuel_amount_liters) / car.tank_capacity_liters) * 100)}%`,
+                                }}
+                              />
+                            </div>
+                          ) : null}
                         </div>
-                      ) : null}
-                      {metrics?.averageEconomy !== null && metrics?.averageEconomy !== undefined ? (
-                        <EconomyGauge value={metrics.averageEconomy} size="sm" showLabel={true} />
-                      ) : (
-                        <span className="car-stat">No fills logged</span>
-                      )}
-                    </div>
+                      </div>
+                    </li>
                   )
                 })}
-              </div>
+              </ul>
             )}
           </section>
 
-          <section className="card">
-            <div className="section-heading">
+          <section className="panel detail-panel">
+            <div className="panel-head">
               <div>
                 <h2>{selectedCar ? selectedCar.name : 'History'}</h2>
-                <p>Full-to-full cycles show calculated consumption.</p>
+                <p className="panel-sub">
+                  {selectedCar && carDetails(selectedCar)
+                    ? carDetails(selectedCar)
+                    : 'Full-to-full cycles show calculated consumption'}
+                </p>
               </div>
               {cars.length > 0 && (
                 <button
                   type="button"
-                  className="primary-button add-btn"
+                  className="primary-button button-sm"
                   onClick={() => setShowAddRefill(true)}
                 >
-                  + Log fill
+                  <IconPlus />
+                  Log fill
                 </button>
               )}
             </div>
 
             {selectedCar ? (
               <>
-                <div className="car-stats-row">
-                  <div className="car-stat-pod">
-                    <span className="car-stat-value tabular-nums">
-                      {formatNumber(selectedCarStats?.averageEconomy, 1)}
-                    </span>
-                    <span className="car-stat-label">Avg L/100km</span>
+                <dl className="car-stats">
+                  <div>
+                    <dt>Average</dt>
+                    <dd>{formatNumber(selectedCarStats?.averageEconomy, 1)}<span className="unit"> L/100km</span></dd>
                   </div>
-                  <div className="car-stat-pod">
-                    <span className="car-stat-value tabular-nums">
-                      {formatNumber(selectedCarStats?.lastEconomy, 1)}
-                    </span>
-                    <span className="car-stat-label">Last cycle</span>
+                  <div>
+                    <dt>Last cycle</dt>
+                    <dd>{formatNumber(selectedCarStats?.lastEconomy, 1)}<span className="unit"> L/100km</span></dd>
                   </div>
-                  <div className="car-stat-pod">
-                    <span className="car-stat-value tabular-nums">
-                      {formatCurrency(selectedCarStats?.totalSpent)}
-                    </span>
-                    <span className="car-stat-label">Total spend</span>
+                  <div>
+                    <dt>Total spend</dt>
+                    <dd>{formatCurrency(selectedCarStats?.totalSpent)}</dd>
                   </div>
+                </dl>
+
+                <div className="chart-block">
+                  <div className="chart-head">
+                    <span>L/100km per full-to-full cycle</span>
+                    {selectedCycles.length >= 2 && selectedCarStats?.averageEconomy !== null && (
+                      <span className="chart-key">
+                        <span className="chart-key-line" aria-hidden="true" />
+                        Average {formatNumber(selectedCarStats.averageEconomy, 1)}
+                      </span>
+                    )}
+                  </div>
+                  <ConsumptionChart
+                    cycles={selectedCycles}
+                    average={selectedCarStats?.averageEconomy ?? null}
+                  />
                 </div>
 
                 {selectedCarHistory.length === 0 ? (
-                  <p className="empty-state">No fills logged for this vehicle.</p>
+                  <p className="empty-state">No fills logged for this car yet.</p>
                 ) : (
-                  <div className="history-list">
-                    {selectedCarHistory.map((refill) => (
-                      <article key={refill.id} className="history-item">
-                        <div className="history-topline">
-                          <span className="history-odometer tabular-nums">
-                            {formatNumber(refill.odometer_km, 1)} km
-                          </span>
-                          <div className="history-topline-right">
-                            <span className="history-date">{formatDate(refill.filled_at)}</span>
+                  <div className="history">
+                    <div className="history-head" aria-hidden="true">
+                      <span>Date</span>
+                      <span className="num">Litres</span>
+                      <span className="num">Price/L</span>
+                      <span className="num">Total</span>
+                      <span>Consumption</span>
+                      <span />
+                    </div>
+                    <ul className="history-list">
+                      {selectedCarHistory.map((refill) => (
+                        <li key={refill.id} className="fill-row">
+                          <div className="fill-when">
+                            <span className="fill-date">{formatDate(refill.filled_at)}</span>
+                            <span className="fill-meta">
+                              {formatKm(refill.odometer_km)} · {refill.fill_to_top ? 'Full' : 'Partial'}
+                            </span>
+                          </div>
+                          <div className="fill-cell fill-cell--litres" data-label="Litres">
+                            {formatNumber(refill.fuel_amount_liters)} L
+                          </div>
+                          <div className="fill-cell fill-cell--price" data-label="Price/L">
+                            {formatCurrency(refill.fuel_price)}
+                          </div>
+                          <div className="fill-cell fill-cell--total" data-label="Total">
+                            {formatCurrency(refill.totalCost)}
+                          </div>
+                          <div className="fill-economy">
+                            {refill.economyLPer100Km !== null ? (
+                              <EconomyGauge value={refill.economyLPer100Km} size="sm" showLabel={true} />
+                            ) : (
+                              <span className="fill-pending">Pending next full fill</span>
+                            )}
+                            {refill.distanceKm !== null && (
+                              <span className="fill-meta">{formatKm(refill.distanceKm)} cycle</span>
+                            )}
+                          </div>
+                          <div className="row-actions">
                             <button
                               type="button"
                               className="card-action-btn"
-                              title="Modify fill"
+                              title="Edit fill"
+                              aria-label="Edit fill"
                               onClick={() => {
                                 const d = new Date(refill.filled_at)
                                 const local = new Date(d - d.getTimezoneOffset() * 60000)
@@ -1159,60 +1313,27 @@ function App() {
                             <button
                               type="button"
                               className="card-action-btn card-action-btn--danger"
-                              title="Remove fill"
+                              title="Delete fill"
+                              aria-label="Delete fill"
                               onClick={() => handleDeleteRefill(refill)}
                             ><IconDelete /></button>
                           </div>
-                        </div>
-                        <div className="history-grid">
-                          <div className="history-data-cell">
-                            <span className="history-cell-label">Amount</span>
-                            {formatNumber(refill.fuel_amount_liters)} L
-                          </div>
-                          <div className="history-data-cell">
-                            <span className="history-cell-label">Price/L</span>
-                            {formatCurrency(refill.fuel_price)}
-                          </div>
-                          <div className="history-data-cell">
-                            <span className="history-cell-label">Total</span>
-                            {formatCurrency(refill.totalCost)}
-                          </div>
-                          <div className="history-data-cell">
-                            <span className="history-cell-label">Type</span>
-                            <span className={`fill-badge ${refill.fill_to_top ? 'fill-badge--full' : 'fill-badge--partial'}`}>
-                              {refill.fill_to_top ? 'FULL' : 'PARTIAL'}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="history-economy-row">
-                          {refill.economyLPer100Km !== null ? (
-                            <EconomyGauge value={refill.economyLPer100Km} size="md" showLabel={true} />
-                          ) : (
-                            <span className="economy-badge economy-badge--pending">
-                              Pending next full fill
-                            </span>
-                          )}
-                          {refill.distanceKm !== null && (
-                            <span className="history-date tabular-nums">
-                              {formatNumber(refill.distanceKm, 1)} km cycle
-                            </span>
-                          )}
-                        </div>
-                      </article>
-                    ))}
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 )}
               </>
             ) : (
-              <p className="empty-state">Select a vehicle above to see its fill history.</p>
+              <p className="empty-state">Select a car to see its fill history.</p>
             )}
           </section>
-        </>
+        </div>
       )}
     </main>
 
     {showAddCar && (
-      <Modal title="Register vehicle" onClose={() => setShowAddCar(false)}>
+      <Modal title="Add car" onClose={() => setShowAddCar(false)}>
         <form className="stack" onSubmit={handleAddCar}>
           <label className="field">
             <span>Car name</span>
@@ -1255,7 +1376,7 @@ function App() {
 
           <div className="field-row">
             <label className="field">
-              <span>Tank capacity (liters)</span>
+              <span>Tank capacity (L)</span>
               <input
                 type="number"
                 min="0"
@@ -1287,7 +1408,7 @@ function App() {
           </div>
 
           <button className="primary-button" type="submit" disabled={Boolean(busyAction)}>
-            Register vehicle
+            Add car
           </button>
         </form>
       </Modal>
@@ -1352,7 +1473,7 @@ function App() {
 
           <div className="field-row">
             <label className="field">
-              <span>Fuel amount (liters)</span>
+              <span>Fuel amount (L)</span>
               <input
                 type="number"
                 min="0"
@@ -1410,7 +1531,7 @@ function App() {
     )}
 
     {editCar && (
-      <Modal title={`Edit — ${editCar.name}`} onClose={() => { setEditCar(null); setCarForm(carInitialState) }}>
+      <Modal title={`Edit ${editCar.name}`} onClose={() => { setEditCar(null); setCarForm(carInitialState) }}>
         <form className="stack" onSubmit={handleUpdateCar}>
           <label className="field">
             <span>Car name</span>
@@ -1453,7 +1574,7 @@ function App() {
     )}
 
     {editRefill && (
-      <Modal title="Edit refill" onClose={() => { setEditRefill(null); setRefillForm({ ...refillInitialState, filledAt: getDefaultDateTime() }) }}>
+      <Modal title="Edit fill" onClose={() => { setEditRefill(null); setRefillForm({ ...refillInitialState, filledAt: getDefaultDateTime() }) }}>
         <form className="stack" onSubmit={handleUpdateRefill}>
           <div className="field-row">
             <label className="field">
@@ -1504,8 +1625,8 @@ function App() {
               onChange={(e) => setProfileForm((f) => ({ ...f, displayName: e.target.value }))} />
           </label>
           <label className="field">
-            <span>New password <span style={{ fontWeight: 400, color: 'var(--muted)' }}>(leave blank to keep current)</span></span>
-            <input type="password" value={profileForm.newPassword} placeholder="Min. 6 characters"
+            <span>New password <span className="field-hint">(leave blank to keep current)</span></span>
+            <input type="password" value={profileForm.newPassword} placeholder="At least 6 characters"
               minLength={profileForm.newPassword ? 6 : undefined}
               onChange={(e) => setProfileForm((f) => ({ ...f, newPassword: e.target.value }))} />
           </label>
