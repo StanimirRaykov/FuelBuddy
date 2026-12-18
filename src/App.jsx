@@ -27,6 +27,7 @@ import {
 import { ReceiptScanner } from './features/receipts/ReceiptScanner'
 import { lessonsFrom } from './features/receipts/parseReceipt'
 import { savePatterns } from './features/receipts/learnPatterns'
+import { SiriPanel } from './features/siri/SiriPanel'
 
 const appTitle = import.meta.env.VITE_APP_TITLE || 'FuelBuddy'
 
@@ -1197,6 +1198,8 @@ function App() {
                 })}
               </ul>
             )}
+
+            <SiriPanel userId={session?.user?.id} />
           </section>
 
           <div className="detail-panel">

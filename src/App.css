@@ -1277,3 +1277,91 @@
   .oil-warning-text { flex-basis: calc(100% - 40px); }
   .oil-warning-action { margin-left: 32px; }
 }
+
+/* ── Siri logging ────────────────────────────────────── */
+.siri-panel {
+  margin-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3);
+}
+
+.siri-panel summary {
+  cursor: pointer;
+  color: var(--fg-muted);
+  font-weight: 500;
+  padding: var(--space-1) 0;
+}
+
+.siri-panel summary:hover { color: var(--fg); }
+
+.siri-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+}
+
+.siri-text {
+  color: var(--fg-muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.siri-fresh {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.siri-copy { display: flex; flex-direction: column; gap: var(--space-1); }
+
+.siri-copy-label { font-size: 13px; color: var(--fg-dim); }
+
+.siri-copy-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.siri-copy-value {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  padding: var(--space-2);
+  border-radius: 8px;
+  background-color: var(--bg-raised);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.siri-keys {
+  list-style: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: 14px;
+}
+
+.siri-keys li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.siri-key-meta { color: var(--fg-dim); }
+
+.siri-remove {
+  background: none;
+  border: none;
+  color: var(--danger);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  padding: var(--space-1);
+}

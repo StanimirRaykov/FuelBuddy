@@ -52,3 +52,15 @@ Receipts are read entirely in the browser with [Tesseract.js](https://github.com
 - `src/features/receipts/scanReceipt.js` cleans up the photo (scale, greyscale, contrast) and runs OCR in Bulgarian and English.
 - `src/features/receipts/parseReceipt.js` finds litres, price per litre, total, fuel and date. It prefers the combination where litres × price matches the total.
 - When you save a scanned fill, the app remembers which receipt line held each confirmed value for that station (`receipt_patterns` table). The next receipt from the same station is read the same way, so corrections stick.
+
+## Log fills with Siri
+
+Fills can be logged by voice, on the phone or through CarPlay, with an iOS Shortcut that calls the `log-fill` Supabase Edge Function (`supabase/functions/log-fill`).
+
+1. Run `supabase/migrations/003_api_keys.sql` and deploy the function with JWT verification off (it checks its own key).
+2. In the app, open **Garage → Log fills with Siri → Create Siri key**. The key is shown once; only its SHA-256 hash is stored.
+3. Build a Shortcut named **Log fill** that asks for litres, price and odometer, then sends
+   `POST <SUPABASE_URL>/functions/v1/log-fill` with header `x-fuelbuddy-key: <key>` and JSON body
+   `{ "litres": …, "price": …, "odometer": … }` (optional `"full": false`, `"car": "<name>"`), and speaks the response.
+
+The fill goes to the named car, the only car, or the car filled most recently. The reply includes L/100 km when the fill closes a full-to-full cycle.
